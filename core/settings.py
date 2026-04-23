@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'a_settings',
     'a_user',
     'theme',
+    'tailwind',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -52,6 +53,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+TAILWIND_APP_NAME = 'theme'
 
 ROOT_URLCONF = 'core.urls'
 
@@ -102,6 +105,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+NPM_BIN_PATH = r"C:\Program Files\nodejs\npm.cmd"
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
