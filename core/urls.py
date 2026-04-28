@@ -26,5 +26,6 @@ urlpatterns = [
     path('logout/', user_views.logout_view, name='logout'),
     path('user/', include('a_user.urls')),
     path('tests/', include('a_tests.urls')),
+    path('polls/', include('a_polls.urls')),
     path('oauth/', include('social_django.urls', namespace='social')),
 ]

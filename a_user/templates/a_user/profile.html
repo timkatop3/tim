@@ -1,31 +1,205 @@
 {% extends "layouts/main.html" %}
-
-{% block title %}Профиль{% endblock %}
-{% block description %}Профиль пользователя{% endblock %}
-{% block keywords %}профиль, настройки, Pollio{% endblock %}
-
 {% load static %}
 
+{% block title %}Профиль — {{ user.email }}{% endblock %}
+
 {% block content %}
-<div class="container mx-auto p-4">
-    <h1 class="text-3xl font-bold mb-4">Профиль пользователя</h1>
-    <div class="card bg-base-100 shadow-xl">
-        <div class="card-body">
-            <h2 class="card-title">Добро пожаловать, {% if user.username %}{{ user.username }}{% else %}Пользователь{% endif %}! <span class="btn btn-ghost btn-primary btn-xs">Изменить имя</span></h2>
-            <p>Здесь вы можете просмотреть и изменить свои настройки профиля.</p>
-            <div class="divider"></div>
-            <h3 class="text-xl font-semibold">Основная информация</h3>
-            <p><strong>Email:</strong> {{ user.email }}</p>
-            <div class="divider"></div>
-            <h3 class="text-xl font-semibold">Настройки</h3>
-            <p>Здесь вы можете изменить свои настройки профиля, такие как имя пользователя,
-пароль и другие параметры.</p>
-            <a href="#" class="btn btn-primary mt-4">Редактировать профиль</a>
-            {% if user.is_staff %}
-                <a href="{% url 'admin:index' %}" class="btn btn-secondary mt-4">Панель администратора</a>
-            {% endif %}
-            <a href="{% url 'logout' %}" class="btn btn-secondary mt-4">Выйти</a>
+<div class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+
+  <div class="card bg-base-100 shadow-sm">
+    <div class="card-body md:flex-row items-center gap-6">
+      <div class="avatar placeholder shrink-0">
+        <div class="bg-primary text-primary-content rounded-full w-20 h-20 ring flex items-center justify-center ring-primary/20">
+          <span class="text-4xl font-bold">{{ user.email|first|upper }}</span>
         </div>
+      </div>
+      
+      <div class="flex-1 text-center md:text-left">
+        <h1 class="text-2xl font-bold text-base-content">{{ user.email }}</h1>
+        <p class="text-sm text-base-content/60 mt-1">{{ profile.aboutMe|default:"Участник платформы Pollio" }}</p>
+        <div class="flex flex-wrap gap-2 justify-center md:justify-start mt-2">
+          {% if profile.age %}<span class="badge badge-ghost gap-1"><i class="fa-solid fa-cake-candles"></i> {{ profile.age }}</span>{% endif %}
+          {% if profile.gender %}<span class="badge badge-ghost gap-1"><i class="fa-solid fa-venus-mars"></i> {{ profile.get_gender_display }}</span>{% endif %}
+          {% if user.is_staff %}<span class="badge badge-warning gap-1"><i class="fa-solid fa-shield-halved"></i> Админ</span>{% endif %}
+        </div>
+      </div>
+
+      <div class="stats stats-vertical sm:stats-horizontal shadow bg-base-200 w-full sm:w-auto">
+        <div class="stat px-3">
+          <div class="stat-title text-xs">Тестов создано</div>
+          <div class="stat-value text-primary text-xl">{{ stats.created_tests }}</div>
+        </div>
+        <div class="stat px-3">
+          <div class="stat-title text-xs">Тестов пройдено</div>
+          <div class="stat-value text-secondary text-xl">{{ stats.completed_tests }}</div>
+        </div>
+        <div class="stat px-3">
+          <div class="stat-title text-xs">Опросов создано</div>
+          <div class="stat-value text-accent text-xl">{{ stats.created_polls }}</div>
+        </div>
+        <div class="stat px-3">
+          <div class="stat-title text-xs">Опросов пройдено</div>
+          <div class="stat-value text-info text-xl">{{ stats.completed_polls }}</div>
+        </div>
+      </div>
     </div>
+  </div>
+
+<div class="tabs tabs-lift">
+    <input type="radio" name="profile-tabs" id="tab-created-tests" checked class="tab" aria-label="Мои тесты">
+  <div id="created-tests" class="tab-content bg-base-100 border-base-300 p-6">
+    {% if created_tests %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for test in created_tests %}
+          <div class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow border border-base-200">
+            <div class="card-body p-4">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-base-content line-clamp-2">{{ test.title }}</h3>
+                <span class="badge badge-xs {% if test.test_type == 'quiz' %}badge-primary{% else %}badge-accent{% endif %}">
+                  {{ test.get_test_type_display|slice:":6" }}
+                </span>
+              </div>
+              <p class="text-xs text-base-content/50 mt-1">
+                <i class="fa-regular fa-clock"></i> {{ test.created_at|date:"d M Y" }}
+              </p>
+              <div class="card-actions justify-end mt-3 pt-3 border-t border-base-200">
+                <a href="{% url 'test_run' test.id %}" class="btn btn-ghost btn-xs">Открыть</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if stats.created_tests > 9 %}
+        <div class="text-center mt-4">
+          <a href="#" class="btn btn-ghost btn-sm">Показать все тесты →</a>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="text-center py-12 bg-base-200/50 rounded-box border border-dashed border-base-300">
+        <i class="fa-solid fa-pen-to-square text-3xl text-base-content/30 mb-3"></i>
+        <p class="text-base-content/60">Вы ещё не создали тестов</p>
+        <a href="{% url 'create_test' %}" class="btn btn-primary btn-sm mt-4">Создать первый тест</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- 2. Созданные опросы -->
+   <input type="radio" name="profile-tabs" id="tab-created-polls" class="tab" aria-label="Мои опросы">
+  <div id="created-polls" class="tab-content bg-base-100 border-base-300 p-6">
+    {% if created_polls %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for poll in created_polls %}
+          <div class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow border border-base-200">
+            <div class="card-body p-4">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-semibold text-base-content line-clamp-2">{{ poll.title }}</h3>
+                <span class="badge badge-xs {% if poll.is_active %}badge-success{% else %}badge-ghost{% endif %}">
+                  {% if poll.is_active %}Активен{% else %}Закрыт{% endif %}
+                </span>
+              </div>
+              <p class="text-xs text-base-content/50 mt-1">
+                <i class="fa-regular fa-comment-dots"></i> {{ poll.total_responses }} ответов
+              </p>
+              <div class="card-actions justify-end mt-3 pt-3 border-t border-base-200">
+                <a href="{% url 'poll_results' poll.id %}" class="btn btn-ghost btn-xs">Статистика</a>
+                {% comment %} <a href="#" class="btn btn-accent btn-xs">Настройки</a> {% endcomment %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if stats.created_polls > 9 %}
+        <div class="text-center mt-4">
+          <a href="#" class="btn btn-ghost btn-sm">Показать все опросы →</a>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="text-center py-12 bg-base-200/50 rounded-box border border-dashed border-base-300">
+        <i class="fa-solid fa-chart-pie text-3xl text-base-content/30 mb-3"></i>
+        <p class="text-base-content/60">Вы ещё не создали опросов</p>
+        <a href="{% url 'create_poll' %}" class="btn btn-accent btn-sm mt-4">Создать первый опрос</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <input type="radio" name="profile-tabs" id="tab-completed" class="tab" aria-label="Пройденные тесты и опросы">
+  <div id="completed" class="tab-content bg-base-100 border-base-300 p-6 space-y-6">
+    
+    <h3 class="text-lg font-semibold text-base-content/80 border-l-4 border-secondary pl-3">Пройденные тесты</h3>
+    {% if completed_tests %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for attempt in completed_tests %}
+          <div class="card bg-base-100 shadow-sm border border-base-200">
+            <div class="card-body p-4">
+              <h4 class="font-semibold text-sm line-clamp-2">{{ attempt.test.title }}</h4>
+              <div class="mt-3">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-base-content/50">Результат</span>
+                  <span class="font-bold {% if attempt.score and attempt.score > 0 %}text-secondary{% else %}text-base-content/60{% endif %}">
+                    {{ attempt.score|default:"—" }} баллов
+                    {% if attempt.final_result %} → {{ attempt.final_result.title }}{% endif %}
+                  </span>
+                </div>
+                <progress class="progress progress-secondary w-full h-1.5" value="{{ attempt.score|default:0 }}" max="10"></progress>
+              </div>
+              <p class="text-xs text-base-content/40 mt-2">
+                <i class="fa-regular fa-calendar-check"></i> {{ attempt.completed_at|date:"d M Y, H:i" }}
+              </p>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-base-content/50 italic">Пока нет пройденных тестов</p>
+    {% endif %}
+
+    <h3 class="text-lg font-semibold text-base-content/80 border-l-4 border-info pl-3 mt-6">Пройденные опросы</h3>
+    {% if completed_polls %}
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for response in completed_polls %}
+          <div class="card bg-base-100 shadow-sm border border-base-200">
+            <div class="card-body p-4">
+              <h4 class="font-semibold text-sm line-clamp-2">{{ response.poll.title }}</h4>
+              <p class="text-xs text-base-content/40 mt-2">
+                <i class="fa-regular fa-calendar-check"></i> {{ response.completed_at|date:"d M Y, H:i" }}
+              </p>
+              <div class="card-actions justify-end mt-2">
+                {% if response.poll.results_public %}
+                  {% comment %} <a href="#" class="btn btn-ghost btn-xs">Смотреть итоги</a> {% endcomment %}
+                {% else %}
+                  <span class="text-xs text-base-content/40 italic">Результаты скрыты автором</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-base-content/50 italic">Пока нет пройденных опросов</p>
+    {% endif %}
+  </div>
+
+   <input type="radio" name="profile-tabs" id="tab-settings" class="tab" aria-label="Настройки аккаунта">
+  <div id="settings" class="tab-content bg-base-100 border-base-300 p-6">
+    <div class="card bg-base-100 shadow-sm max-w-2xl">
+      <div class="card-body">
+        <h3 class="font-semibold text-lg mb-2">Управление аккаунтом</h3>
+        <div class="flex flex-wrap gap-3">
+          {% comment %} <button class="btn btn-ghost btn-sm" onclick="document.getElementById('edit-profile-modal').showModal()">
+            <i class="fa-solid fa-pen"></i> Редактировать профиль
+          </button> {% endcomment %}
+          {% if user.is_staff %}
+            <a href="{% url 'admin:index' %}" class="btn btn-warning btn-sm">
+              <i class="fa-solid fa-gear"></i> Админ-панель
+            </a>
+          {% endif %}
+          <a href="{% url 'logout' %}" class="btn btn-error btn-sm ml-auto">
+            <i class="fa-solid fa-right-from-bracket"></i> Выйти
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}

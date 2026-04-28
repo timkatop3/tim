@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'a_settings',
     'a_user',
     'a_tests',
+    'a_polls',
     'theme',
     'tailwind',
     'django.contrib.admin',
@@ -68,6 +69,8 @@ MIDDLEWARE = [
 ]
 
 TAILWIND_APP_NAME = 'theme'
+
+LOGIN_URL = 'login'
 
 ROOT_URLCONF = 'core.urls'
 

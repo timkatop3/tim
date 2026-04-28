@@ -1,0 +1,292 @@
+{% extends "layouts/main.html" %}
+{% block title %}Создать опрос{% endblock %}
+{% load static %}
+
+{% block content %}
+<div class="min-h-screen bg-base-100 py-10 px-4">
+  <div class="max-w-2xl mx-auto"
+       x-data="pollCreator('{{ csrf_token }}', '{% url 'create_poll' %}')"
+  >
+
+    <div class="mb-7">
+      <a href="{% url 'polls_list' %}" class="inline-flex items-center gap-1.5 text-sm text-base-content/40 hover:text-secondary transition mb-3">
+        <i class="fas fa-chevron-left text-xs"></i>Назад
+      </a>
+      <h1 class="text-2xl font-bold">Создать опрос</h1>
+    </div>
+
+    <template x-if="errorMsg">
+      <div class="alert alert-error mb-5 text-sm">
+        <i class="fas fa-circle-exclamation"></i>
+        <span x-text="errorMsg"></span>
+      </div>
+    </template>
+    <div class="card bg-base-200 mb-4">
+      <div class="card-body gap-4">
+        <h2 class="card-title text-sm font-semibold text-base-content/50 uppercase tracking-wide">Основное</h2>
+
+        <label class="form-control">
+          <div class="label pt-0"><span class="label-text">Название <span class="text-error">*</span></span></div>
+          <input x-model="title" type="text" maxlength="255" placeholder="Например: Опрос об удовлетворённости"
+                 class="input input-bordered input-sm w-full focus:input-secondary">
+        </label>
+
+        <label class="form-control">
+          <div class="label pt-0"><span class="label-text">Описание</span></div>
+          <textarea x-model="description" rows="2" placeholder="Краткое описание (необязательно)"
+                    class="textarea textarea-bordered textarea-sm resize-none focus:textarea-secondary"></textarea>
+        </label>
+
+        <div class="flex flex-wrap gap-x-6 gap-y-3">
+          <label class="label cursor-pointer gap-2 p-0">
+            <input x-model="is_one_time" type="checkbox" class="checkbox checkbox-secondary checkbox-sm">
+            <span class="label-text">Одноразовый</span>
+          </label>
+          {% comment %} <label class="label cursor-pointer gap-2 p-0">
+            <input x-model="private" type="checkbox" class="checkbox checkbox-secondary checkbox-sm">
+            <span class="label-text">Приватный</span>
+          </label> {% endcomment %}
+          <label class="label cursor-pointer gap-2 p-0">
+            <input x-model="results_public" type="checkbox" class="checkbox checkbox-secondary checkbox-sm" :checked="results_public">
+            <span class="label-text">Результаты публичны</span>
+          </label>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card bg-base-200 mb-5">
+      <div class="card-body gap-5">
+        <div class="flex items-center justify-between">
+          <h2 class="card-title text-sm font-semibold text-base-content/50 uppercase tracking-wide">Вопросы</h2>
+          <button @click="addQuestion()" type="button" class="btn btn-secondary btn-xs gap-1">
+            <i class="fas fa-plus text-xs"></i>Добавить
+          </button>
+        </div>
+
+        <template x-if="questions.length === 0">
+          <div class="text-center py-8 text-base-content/30">
+            <i class="fas fa-question-circle text-3xl opacity-40 block mb-2"></i>
+            <p class="text-sm">Нет вопросов. Нажмите «Добавить».</p>
+          </div>
+        </template>
+
+        <div class="space-y-4">
+          <template x-for="(q, qi) in questions" :key="qi">
+            <div class="card bg-base-100 border border-base-300 shadow-none">
+              <div class="card-body p-4 gap-4">
+
+                <div class="flex items-center gap-2">
+                  <span class="badge badge-secondary badge-sm shrink-0" x-text="qi + 1"></span>
+                  <input x-model="q.text" type="text" placeholder="Текст вопроса"
+                         class="input input-bordered input-xs flex-1 focus:input-secondary">
+                  <button @click="removeQuestion(qi)" type="button" class="btn btn-ghost btn-xs text-error">
+                    <i class="fas fa-trash text-xs"></i>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <select x-model="q.type" @change="onTypeChange(q)"
+                          class="select select-bordered select-xs flex-1 min-w-40 focus:select-secondary">
+                    <option value="single">Один вариант</option>
+                    <option value="multiple">Несколько вариантов</option>
+                    <option value="text">Свободный текст</option>
+                    <option value="rating">Рейтинг (★ 1–5)</option>
+                    <option value="scale">Числовая шкала</option>
+                  </select>
+                  <label class="label cursor-pointer gap-2 p-0">
+                    <input x-model="q.required" type="checkbox" class="checkbox checkbox-xs checkbox-secondary">
+                    <span class="label-text text-xs">Обязательный</span>
+                  </label>
+                </div>
+
+                <template x-if="q.type === 'single' || q.type === 'multiple'">
+                  <div class="space-y-2">
+                    <template x-if="q.type === 'multiple'">
+                      <label class="flex items-center gap-2 text-xs text-base-content/50">
+                        <span class="shrink-0">Макс. выборов:</span>
+                        <input x-model.number="q.max_selections" type="number" min="1" max="20" placeholder="∞"
+                               class="input input-bordered input-xs w-16 focus:input-secondary">
+                        <span class="text-base-content/30">(пусто = без ограничений)</span>
+                      </label>
+                    </template>
+                    <template x-for="(opt, oi) in q.options" :key="oi">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-base-content/30 w-4 text-right shrink-0" x-text="oi + 1 + '.'"></span>
+                        <input x-model="opt.text" type="text" :placeholder="`Вариант ${oi + 1}`"
+                               class="input input-bordered input-xs flex-1 focus:input-secondary">
+                        <button @click="removeOption(qi, oi)" type="button" class="btn btn-ghost btn-xs text-error px-1">
+                          <i class="fas fa-times text-xs"></i>
+                        </button>
+                      </div>
+                    </template>
+                    <button @click="addOption(qi)" type="button"
+                            class="btn btn-ghost btn-xs w-full border border-dashed border-base-300 hover:border-secondary text-base-content/40 hover:text-secondary">
+                      <i class="fas fa-plus text-xs"></i>Добавить вариант
+                    </button>
+                  </div>
+                </template>
+
+                <template x-if="q.type === 'scale'">
+                  <div class="grid grid-cols-2 gap-3">
+                    <label class="form-control">
+                      <div class="label py-0.5"><span class="label-text text-xs">Минимум</span></div>
+                      <input x-model.number="q.scale_min" type="number"
+                             class="input input-bordered input-xs focus:input-secondary">
+                    </label>
+                    <label class="form-control">
+                      <div class="label py-0.5"><span class="label-text text-xs">Максимум</span></div>
+                      <input x-model.number="q.scale_max" type="number"
+                             class="input input-bordered input-xs focus:input-secondary">
+                    </label>
+                    <label class="form-control">
+                      <div class="label py-0.5"><span class="label-text text-xs">Подпись мин.</span></div>
+                      <input x-model="q.scale_min_label" type="text" placeholder="Совсем нет"
+                             class="input input-bordered input-xs focus:input-secondary">
+                    </label>
+                    <label class="form-control">
+                      <div class="label py-0.5"><span class="label-text text-xs">Подпись макс.</span></div>
+                      <input x-model="q.scale_max_label" type="text" placeholder="Полностью согласен"
+                             class="input input-bordered input-xs focus:input-secondary">
+                    </label>
+                    <div class="col-span-2">
+                      <div class="flex flex-wrap gap-1.5 mt-1">
+                        <template x-for="n in scalePreview(q)" :key="n">
+                          <div class="w-8 h-8 rounded-full border border-base-300 flex items-center justify-center text-xs text-base-content/50" x-text="n"></div>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+
+                <template x-if="q.type === 'rating'">
+                  <div class="flex items-center gap-1 text-base-content/30">
+                    <span class="text-xs mr-1">Превью:</span>
+                    <span class="text-lg">☆☆☆☆☆</span>
+                  </div>
+                </template>
+
+                <template x-if="q.type === 'text'">
+                  <div class="textarea textarea-bordered textarea-xs text-base-content/30 text-xs py-2 pointer-events-none">
+                    Свободный ответ…
+                  </div>
+                </template>
+
+              </div>
+            </div>
+          </template>
+        </div>
+
+      </div>
+    </div>
+
+    <button @click="submit()" :disabled="submitting" type="button"
+            class="btn btn-secondary w-full gap-2">
+      <template x-if="submitting">
+        <span class="loading loading-spinner loading-sm"></span>
+      </template>
+      <span x-text="submitting ? 'Сохранение…' : 'Создать опрос'"></span>
+    </button>
+
+  </div>
+</div>
+
+<script>
+function pollCreator(csrfToken, submitUrl) {
+  return {
+    csrfToken, submitUrl,
+    title: '',
+    description: '',
+    is_one_time: false,
+    private: false,
+    results_public: true,
+    questions: [],
+    submitting: false,
+    errorMsg: '',
+
+    addQuestion() {
+      this.questions.push({
+        text: '', type: 'single', required: true,
+        options: [{ text: '' }, { text: '' }],
+        max_selections: null,
+        scale_min: 1, scale_max: 10,
+        scale_min_label: '', scale_max_label: '',
+      });
+    },
+
+    removeQuestion(i) { this.questions.splice(i, 1); },
+
+    addOption(qi) { this.questions[qi].options.push({ text: '' }); },
+    removeOption(qi, oi) { this.questions[qi].options.splice(oi, 1); },
+
+    onTypeChange(q) {
+      if ((q.type === 'single' || q.type === 'multiple') && q.options.length < 2) {
+        while (q.options.length < 2) q.options.push({ text: '' });
+      }
+    },
+
+    scalePreview(q) {
+      const min = q.scale_min || 1;
+      const max = Math.min(q.scale_max || 10, min + 9);
+      const r = [];
+      for (let i = min; i <= max; i++) r.push(i);
+      if ((q.scale_max || 10) > max) r.push('…');
+      return r;
+    },
+
+    validate() {
+      if (!this.title.trim()) return 'Укажите название опроса.';
+      if (this.questions.length === 0) return 'Добавьте хотя бы один вопрос.';
+      for (let qi = 0; qi < this.questions.length; qi++) {
+        const q = this.questions[qi];
+        if (!q.text.trim()) return `Вопрос ${qi + 1}: введите текст.`;
+        if (q.type === 'single' || q.type === 'multiple') {
+          const valid = q.options.filter(o => o.text.trim());
+          if (valid.length < 2) return `Вопрос ${qi + 1}: нужно минимум 2 варианта ответа.`;
+        }
+        if (q.type === 'scale') {
+          if (!Number.isInteger(q.scale_min) || !Number.isInteger(q.scale_max))
+            return `Вопрос ${qi + 1}: задайте числовые значения шкалы.`;
+          if (q.scale_min >= q.scale_max)
+            return `Вопрос ${qi + 1}: минимум должен быть меньше максимума.`;
+          if (q.scale_max - q.scale_min > 99)
+            return `Вопрос ${qi + 1}: диапазон шкалы не более 100 значений.`;
+        }
+      }
+      return null;
+    },
+
+    async submit() {
+      this.errorMsg = this.validate() || '';
+      if (this.errorMsg) return;
+      this.submitting = true;
+      try {
+        const res = await fetch(this.submitUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrfToken },
+          body: JSON.stringify({
+            title:          this.title.trim(),
+            description:    this.description.trim(),
+            is_one_time:    this.is_one_time,
+            private:        this.private,
+            results_public: this.results_public,
+            questions:      this.questions.map(q => ({
+              ...q,
+              options: q.options.filter(o => o.text.trim()),
+              max_selections: q.max_selections || null,
+            })),
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.location.href = `/polls/polls/${data.poll_id}/`;
+        } else {
+          this.errorMsg = data.error || 'Не удалось сохранить.';
+        }
+      } catch { this.errorMsg = 'Ошибка сети. Попробуйте ещё раз.'; }
+      finally  { this.submitting = false; }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -40,10 +40,6 @@ class Test(models.Model):
         return self.title
 
     def is_blocked_for_fingerprint(self, fingerprint: str) -> bool:
-        """
-        Возвращает True, если тест одноразовый и данное устройство
-        уже завершало его хотя бы раз.
-        """
         if not self.is_one_time or not fingerprint:
             return False
         return TestAttempt.objects.filter(
@@ -72,7 +68,6 @@ class Question(models.Model):
 
 
 class TestResult(models.Model):
-    """Возможный итоговый результат (для обоих типов тестов)."""
     test = models.ForeignKey(
         Test,
         on_delete=models.CASCADE,
@@ -96,9 +91,7 @@ class AnswerOption(models.Model):
         related_name='options',
     )
     text = models.CharField('Текст', max_length=500)
-    # Для TYPE_QUIZ: помечаем правильные варианты
     is_correct = models.BooleanField('Правильный', default=False)
-    # Для TYPE_PERSONALITY: к какому результату ведёт этот вариант
     result = models.ForeignKey(
         TestResult,
         on_delete=models.SET_NULL,
@@ -131,14 +124,12 @@ class TestAttempt(models.Model):
     started_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
-    # Данные для идентификации устройства
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.TextField(blank=True, default='')
     device_fingerprint = models.CharField(
         max_length=128, blank=True, default='', db_index=True,
     )
 
-    # Состояние прохождения
     current_question_index = models.PositiveIntegerField(default=0)
     score = models.PositiveIntegerField(null=True, blank=True)
     final_result = models.ForeignKey(
@@ -154,19 +145,16 @@ class TestAttempt(models.Model):
         ordering = ['-started_at']
 
     def get_current_question(self):
-        """Возвращает текущий вопрос БЕЗ изменения индекса."""
         questions = list(self.test.questions.all())
         if self.current_question_index < len(questions):
             return questions[self.current_question_index]
         return None
 
     def advance(self):
-        """Переходит к следующему вопросу."""
         self.current_question_index += 1
         self.save(update_fields=['current_question_index'])
 
     def calculate_final_result(self):
-        """Подсчитывает итог и помечает попытку завершённой."""
         answers = self.answers.select_related('selected_option__result').all()
 
         if self.test.test_type == Test.TYPE_QUIZ:

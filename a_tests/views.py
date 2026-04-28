@@ -15,8 +15,6 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
-# ─── Helpers ──────────────────────────────────────────────────────────────────
-
 def _get_client_ip(request) -> str:
     x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_forwarded:
@@ -39,8 +37,6 @@ def _question_payload(question):
         'options': list(question.options.values('id', 'text')),
     }
 
-
-# ─── Page views ───────────────────────────────────────────────────────────────
 
 def tests_list(request):
     tests = (
@@ -76,14 +72,12 @@ def test_result_page(request, attempt_id):
     })
 
 
-# ─── Create / Delete test (authenticated users only) ──────────────────────────
 
 @login_required
 def create_test(request):
     if request.method == 'GET':
         return render(request, 'a_tests/create.html')
 
-    # POST — принимаем JSON от Alpine.js
     data, err = _parse_json(request)
     if err:
         return err
@@ -96,7 +90,6 @@ def create_test(request):
     questions_data = data.get('questions', [])
     results_data = data.get('results', [])
 
-    # Валидация
     if not title:
         return JsonResponse({'error': 'Укажите название теста.'}, status=400)
     if len(title) > 255:
@@ -118,7 +111,6 @@ def create_test(request):
             private=private,
         )
 
-        # Создаём результаты (нужны для personality, но можно добавить к quiz тоже)
         result_map = {}
         for idx, r in enumerate(results_data):
             r_title = str(r.get('title', '')).strip()
@@ -130,7 +122,6 @@ def create_test(request):
                 )
                 result_map[str(idx)] = result_obj
 
-        # Создаём вопросы и варианты
         for q_order, q_data in enumerate(questions_data):
             q_text = str(q_data.get('text', '')).strip()
             if not q_text:
@@ -141,7 +132,7 @@ def create_test(request):
             if not options:
                 continue
             if len(options) > 20:
-                options = options[:20]  # ограничиваем
+                options = options[:20] 
 
             for opt_order, opt in enumerate(options):
                 opt_text = str(opt.get('text', '')).strip()
@@ -168,8 +159,6 @@ def delete_test(request, test_id):
     return redirect('tests_list')
 
 
-# ─── API: start test ──────────────────────────────────────────────────────────
-
 @never_cache
 @require_POST
 def api_start(request, test_id):
@@ -186,7 +175,6 @@ def api_start(request, test_id):
 
     fingerprint = str(data.get('fingerprint', '')).strip()[:128]
 
-    # Блокировка одноразового теста
     if test.is_blocked_for_fingerprint(fingerprint):
         return JsonResponse(
             {'error': 'Этот тест можно пройти только один раз с вашего устройства.'},
@@ -198,7 +186,6 @@ def api_start(request, test_id):
         return JsonResponse({'error': 'В тесте пока нет вопросов.'}, status=400)
 
     with transaction.atomic():
-        # Ищем незавершённую попытку с этим fingerprint
         attempt = None
         if fingerprint:
             attempt = (
@@ -217,7 +204,6 @@ def api_start(request, test_id):
                 device_fingerprint=fingerprint,
             )
 
-    # Сохраняем attempt_id в сессии как дополнительный слой верификации
     request.session[f'attempt_{test_id}'] = attempt.id
 
     question = attempt.get_current_question()
@@ -229,8 +215,6 @@ def api_start(request, test_id):
         'total': total,
     })
 
-
-# ─── API: submit answer ────────────────────────────────────────────────────────
 
 @never_cache
 @require_POST
@@ -254,7 +238,6 @@ def api_answer(request, test_id):
     if not attempt_id:
         return JsonResponse({'error': 'Идентификатор попытки отсутствует.'}, status=400)
 
-    # Сверяем с сессией
     session_attempt_id = request.session.get(f'attempt_{test_id}')
     if session_attempt_id and int(session_attempt_id) != int(attempt_id):
         return JsonResponse({'error': 'Несоответствие сессии. Обновите страницу.'}, status=403)
@@ -269,7 +252,6 @@ def api_answer(request, test_id):
         except TestAttempt.DoesNotExist:
             return JsonResponse({'error': 'Попытка не найдена или уже завершена.'}, status=400)
 
-        # Верифицируем fingerprint
         if attempt.device_fingerprint and fingerprint and attempt.device_fingerprint != fingerprint:
             logger.warning(
                 'Fingerprint mismatch for attempt %d: stored=%s received=%s',
@@ -281,20 +263,17 @@ def api_answer(request, test_id):
         if not question:
             return JsonResponse({'error': 'Все вопросы уже отвечены.'}, status=400)
 
-        # Вариант должен принадлежать именно этому вопросу
         try:
             option = question.options.get(id=option_id)
         except AnswerOption.DoesNotExist:
             return JsonResponse({'error': 'Недопустимый вариант ответа.'}, status=400)
 
-        # Идемпотентная запись ответа
         UserAnswer.objects.get_or_create(
             attempt=attempt,
             question=question,
             defaults={'selected_option': option},
         )
 
-        # Переходим к следующему вопросу
         attempt.advance()
 
         total = test.questions.count()
@@ -305,7 +284,6 @@ def api_answer(request, test_id):
             attempt.calculate_final_result()
 
     if finished:
-        # Очищаем сессию
         request.session.pop(f'attempt_{test_id}', None)
 
         return JsonResponse({

@@ -1,9 +1,6 @@
 from django.db import models
 from django.conf import settings
-
-# accounts/models.py
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
 
 class CustomUserManager(BaseUserManager):
     """Менеджер, использующий email как обязательное поле"""
@@ -26,11 +23,11 @@ class CustomUserManager(BaseUserManager):
 class CustomUser(AbstractUser):
     """Пользователь с email вместо username"""
     
-    username = None  # ❌ Убираем username
+    username = None 
     email = models.EmailField('email address', unique=True, db_index=True)
     
-    USERNAME_FIELD = 'email'  # ✅ Поле для аутентификации
-    REQUIRED_FIELDS = []      # Поля, требуемые при создании суперпользователя
+    USERNAME_FIELD = 'email'  
+    REQUIRED_FIELDS = []      
     
     objects = CustomUserManager()
     
@@ -46,9 +43,9 @@ class TravelUserProfile(models.Model):
     ]
     
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,  # ✅ Ссылка на вашу кастомную модель
+        settings.AUTH_USER_MODEL,  
         on_delete=models.CASCADE,
-        related_name='traveluserprofile'  # 🔹 Важно: это имя используется в pipeline.py
+        related_name='traveluserprofile'
     )
     
     gender = models.CharField(max_length=20, choices=GENDER_CHOICES, blank=True, default='')

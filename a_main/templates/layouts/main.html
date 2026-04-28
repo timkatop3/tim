@@ -1,7 +1,7 @@
 {% extends 'layouts/layout.html' %}
 
 {% block main_layout %}
-    <header class="mx-auto rounded-full px-10 shadow-sm container navbar bg-secondary text-secondary-content">
+    <header class="mx-auto rounded-full px-10 shadow-sm container navbar bg-secondary text-secondary-content z-20">
         <div class="navbar-start">
             <h1 class="text-2xl font-bold select-none">Pollio</h1>
         </div>
@@ -9,7 +9,7 @@
             <ul class="menu menu-horizontal px-1 text-base-100 gap-4">
                 <li><a href="{% url 'home' %}" class="btn btn-ghost">Главная</a></li>
                 <li><a href="{% url 'tests_list' %}" class="btn btn-ghost">Тесты</a></li>
-                <li><a href="#" class="btn btn-ghost">Опросы</a></li>
+                <li><a href="{% url 'polls_list' %}" class="btn btn-ghost">Опросы</a></li>
             </ul>
         </div>
         <div class="navbar-end">
@@ -20,10 +20,10 @@
             {% endif %}
         </div>
     </header>
-    <main class="mt-8 flex-grow">
+    <main class="mt-8 flex-grow z-10">
         {% block content %}{% endblock %}
     </main>
-    <footer class="footer sm:footer-horizontal bg-base-300 p-10 text-base-content">
+    <footer class="footer sm:footer-horizontal bg-base-300 p-10 text-base-content z-20">
         <nav class="mx-auto rounded-full px-10 shadow-sm">
             <p>&copy; {% now "Y" %} Pollio. Все права защищены.</p>
         </nav>

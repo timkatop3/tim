@@ -3,8 +3,6 @@ from django.utils.html import format_html
 from .models import Test, Question, AnswerOption, TestResult, TestAttempt, UserAnswer
 
 
-# ─── Inlines ──────────────────────────────────────────────────────────────────
-
 class AnswerOptionInline(admin.TabularInline):
     model = AnswerOption
     extra = 2
@@ -31,7 +29,6 @@ class UserAnswerInline(admin.TabularInline):
     can_delete = False
 
 
-# ─── Model admins ─────────────────────────────────────────────────────────────
 
 @admin.register(Test)
 class TestAdmin(admin.ModelAdmin):

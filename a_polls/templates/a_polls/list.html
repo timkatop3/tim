@@ -1,0 +1,307 @@
+{% extends "layouts/main.html" %}
+{% block title %}Опросы{% endblock %}
+{% block description %}Список доступных опросов{% endblock %}
+{% load static %}
+
+{% block content %}
+
+<script>
+const POLLS_DATA = [
+  {% for poll in polls %}
+  {
+    id: {{ poll.id }},
+    title: "{{ poll.title|escapejs }}",
+    description: "{{ poll.description|escapejs }}",
+    is_one_time: {{ poll.is_one_time|yesno:"true,false" }},
+    is_active: {{ poll.is_active|yesno:"true,false" }},
+    results_public: {{ poll.results_public|yesno:"true,false" }},
+    owner: "{{ poll.owner.username|default:''|escapejs }}",
+    question_count: {{ poll.questions.count }},
+    url: "{% url 'poll_run' poll.id %}",
+    results_url: "{% url 'poll_results' poll.id %}",
+  }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+];
+</script>
+
+<div class="min-h-screen bg-base-100 py-10" x-data="pollList()" x-init="init()">
+  <div class="container mx-auto">
+
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold">Опросы</h1>
+        <p class="text-sm text-base-content/50 mt-0.5">
+          <span x-text="visibleCount"></span>
+          <span x-text="ru(visibleCount, ['опрос','опроса','опросов'])"></span>
+          <template x-if="isFiltered">
+            <span class="text-base-content/35"> из {{ polls|length }}</span>
+          </template>
+        </p>
+      </div>
+      {% if user.is_authenticated %}
+        <a href="{% url 'create_poll' %}" class="btn btn-secondary btn-sm gap-2">
+          <i class="fas fa-plus"></i>Создать опрос
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="card bg-base-200 mb-5">
+      <div class="card-body p-4 gap-4">
+
+        <label class="input input-bordered input-sm flex items-center gap-2 bg-base-100">
+          <i class="fas fa-search text-base-content/40 text-xs"></i>
+          <input x-model.debounce.200ms="search" type="search"
+                 placeholder="Поиск по названию или описанию…" class="grow text-sm">
+          <template x-if="search">
+            <button @click="search=''" class="text-base-content/30 hover:text-base-content transition">
+              <i class="fas fa-times text-xs"></i>
+            </button>
+          </template>
+        </label>
+
+        <div class="flex flex-wrap gap-3 items-end">
+
+          {% comment %} <div class="flex flex-col gap-1">
+            <span class="text-xs text-base-content/40 font-medium pl-0.5">Статус</span>
+            <div class="join">
+              <button class="join-item btn btn-xs" :class="statusFilter==='all' ? 'btn-neutral' : 'btn-ghost'" @click="statusFilter='all'">Все</button>
+              <button class="join-item btn btn-xs" :class="statusFilter==='active' ? 'btn-success' : 'btn-ghost'" @click="statusFilter='active'">
+                <i class="fas fa-circle-dot text-xs"></i>Активные
+              </button>
+              <button class="join-item btn btn-xs" :class="statusFilter==='closed' ? 'btn-ghost text-base-content/40' : 'btn-ghost'" @click="statusFilter='closed'">
+                <i class="fas fa-lock text-xs"></i>Закрытые
+              </button>
+            </div>
+          </div> {% endcomment %}
+
+          <div class="flex flex-col gap-1">
+            <span class="text-xs text-base-content/40 font-medium pl-0.5">Попытки</span>
+            <div class="join">
+              <button class="join-item btn btn-xs" :class="attemptsFilter==='all' ? 'btn-neutral' : 'btn-ghost'" @click="attemptsFilter='all'">Все</button>
+              <button class="join-item btn btn-xs" :class="attemptsFilter==='one' ? 'btn-warning' : 'btn-ghost'" @click="attemptsFilter='one'">
+                <i class="fas fa-1 text-xs"></i>1 попытка
+              </button>
+              <button class="join-item btn btn-xs" :class="attemptsFilter==='multi' ? 'btn-info' : 'btn-ghost'" @click="attemptsFilter='multi'">
+                <i class="fas fa-infinity text-xs"></i>Много
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="text-xs text-base-content/40 font-medium pl-0.5">Результаты</span>
+            <div class="join">
+              <button class="join-item btn btn-xs" :class="resultsFilter==='all' ? 'btn-neutral' : 'btn-ghost'" @click="resultsFilter='all'">Все</button>
+              <button class="join-item btn btn-xs" :class="resultsFilter==='public' ? 'btn-primary' : 'btn-ghost'" @click="resultsFilter='public'">
+                <i class="fas fa-eye text-xs"></i>Публичные
+              </button>
+              <button class="join-item btn btn-xs" :class="resultsFilter==='private' ? 'btn-error' : 'btn-ghost'" @click="resultsFilter='private'">
+                <i class="fas fa-eye-slash text-xs"></i>Скрытые
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1 ml-auto">
+            <span class="text-xs text-base-content/40 font-medium pl-0.5">Сортировка</span>
+            <select x-model="sortBy" class="select select-bordered select-xs">
+              <option value="newest">Сначала новые</option>
+              <option value="oldest">Сначала старые</option>
+              <option value="alpha">По алфавиту А–Я</option>
+              <option value="alpha_desc">По алфавиту Я–А</option>
+              <option value="questions">По кол-ву вопросов</option>
+            </select>
+          </div>
+
+        </div>
+
+        <template x-if="isFiltered">
+          <div class="flex items-center justify-between pt-1 border-t border-base-300 flex-wrap gap-2">
+            <div class="flex flex-wrap gap-1.5">
+              <template x-if="search">
+                <div class="badge badge-neutral badge-sm gap-1">
+                  <i class="fas fa-search text-xs opacity-60"></i>
+                  <span x-text="`«${search}»`"></span>
+                  <button @click="search=''" class="opacity-60 hover:opacity-100"><i class="fas fa-times text-xs"></i></button>
+                </div>
+              </template>
+              <template x-if="statusFilter !== 'all'">
+                <div class="badge badge-success badge-sm gap-1">
+                  <span x-text="statusFilter==='active' ? 'Активные' : 'Закрытые'"></span>
+                  <button @click="statusFilter='all'" class="opacity-60 hover:opacity-100"><i class="fas fa-times text-xs"></i></button>
+                </div>
+              </template>
+              <template x-if="attemptsFilter !== 'all'">
+                <div class="badge badge-warning badge-sm gap-1">
+                  <span x-text="attemptsFilter==='one' ? '1 попытка' : 'Бесконечные'"></span>
+                  <button @click="attemptsFilter='all'" class="opacity-60 hover:opacity-100"><i class="fas fa-times text-xs"></i></button>
+                </div>
+              </template>
+              <template x-if="resultsFilter !== 'all'">
+                <div class="badge badge-primary badge-sm gap-1">
+                  <span x-text="resultsFilter==='public' ? 'Публичные итоги' : 'Скрытые итоги'"></span>
+                  <button @click="resultsFilter='all'" class="opacity-60 hover:opacity-100"><i class="fas fa-times text-xs"></i></button>
+                </div>
+              </template>
+            </div>
+            <button @click="reset()" class="btn btn-ghost btn-xs text-error gap-1">
+              <i class="fas fa-rotate-left text-xs"></i>Сбросить всё
+            </button>
+          </div>
+        </template>
+
+      </div>
+    </div>
+
+    <template x-if="visible.length > 0">
+      <ul class="list bg-base-100 rounded-box border border-base-200 shadow-sm">
+        <template x-for="poll in visible" :key="poll.id">
+          <li>
+            <a :href="poll.url" class="list-row hover:bg-base-200 group transition-colors">
+              <div class="shrink-0">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center"
+                     :class="poll.is_active ? 'bg-primary/10' : 'bg-base-300'">
+                  <i class="fas fa-poll-h text-base"
+                     :class="poll.is_active ? 'text-primary' : 'text-base-content/30'"></i>
+                </div>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap mb-0.5">
+                  <span class="font-semibold group-hover:text-secondary transition truncate" x-text="poll.title" :title="poll.title"></span>
+                  <template x-if="!poll.is_active">
+                    <div class="badge badge-ghost badge-xs gap-1 text-base-content/40">
+                      <i class="fas fa-lock" style="font-size:9px"></i>Закрыт
+                    </div>
+                  </template>
+                  <template x-if="poll.is_one_time">
+                    <div class="badge badge-warning badge-xs gap-1">
+                      <i class="fas fa-1" style="font-size:9px"></i>попытка
+                    </div>
+                  </template>
+                  <template x-if="!poll.results_public">
+                    <div class="badge badge-error badge-xs gap-1">
+                      <i class="fas fa-eye-slash" style="font-size:9px"></i>
+                    </div>
+                  </template>
+                </div>
+                <template x-if="poll.description">
+                  <p class="text-sm text-base-content/50 line-clamp-1" x-text="poll.description"></p>
+                </template>
+                <div class="flex items-center gap-3 mt-1.5 text-xs text-base-content/40">
+                  <template x-if="poll.owner">
+                    <span class="flex items-center gap-1">
+                      <i class="fas fa-user"></i><span x-text="poll.owner"></span>
+                    </span>
+                  </template>
+                  <span class="flex items-center gap-1">
+                    <i class="fas fa-list-ul"></i>
+                    <span x-text="poll.question_count + ' ' + ru(poll.question_count, ['вопрос','вопроса','вопросов'])"></span>
+                  </span>
+                  <template x-if="poll.results_public">
+                    <a :href="poll.results_url" @click.stop
+                       class="flex items-center gap-1 hover:text-primary transition">
+                      <i class="fas fa-chart-bar"></i>Результаты
+                    </a>
+                  </template>
+                </div>
+              </div>
+
+              <div class="shrink-0 text-base-content/20 group-hover:text-secondary transition">
+                <i class="fas fa-chevron-right"></i>
+              </div>
+            </a>
+          </li>
+        </template>
+      </ul>
+    </template>
+
+    <template x-if="visible.length === 0 && POLLS_DATA.length > 0">
+      <div class="text-center py-16">
+        <div class="text-5xl mb-4 opacity-30">🔍</div>
+        <p class="font-medium text-base-content/60">Ничего не найдено</p>
+        <button @click="reset()" class="btn btn-ghost btn-sm mt-4 gap-2">
+          <i class="fas fa-rotate-left"></i>Сбросить фильтры
+        </button>
+      </div>
+    </template>
+
+    <template x-if="POLLS_DATA.length === 0">
+      <div class="text-center py-20 text-base-content/40">
+        <i class="fas fa-poll-h text-5xl opacity-20 mb-4 block"></i>
+        <p class="font-medium">Опросов пока нет</p>
+        {% if user.is_authenticated %}
+          <a href="{% url 'create_poll' %}" class="btn btn-ghost btn-sm mt-4 gap-2">
+            <i class="fas fa-plus"></i>Создать первый опрос
+          </a>
+        {% endif %}
+      </div>
+    </template>
+
+  </div>
+</div>
+
+<script>
+function pollList() {
+  return {
+    all: [],
+    visible: [],
+    search: '',
+    statusFilter: 'all',
+    attemptsFilter: 'all',
+    resultsFilter: 'all',
+    sortBy: 'newest',
+
+    get visibleCount() { return this.visible.length; },
+    get isFiltered() {
+      return this.search !== '' || this.statusFilter !== 'all'
+          || this.attemptsFilter !== 'all' || this.resultsFilter !== 'all';
+    },
+
+    init() {
+      this.all = POLLS_DATA;
+      ['search','statusFilter','attemptsFilter','resultsFilter','sortBy']
+        .forEach(k => this.$watch(k, () => this.apply()));
+      this.apply();
+    },
+
+    apply() {
+      const q = this.search.trim().toLowerCase();
+      let r = this.all.filter(p => {
+        if (q && !p.title.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q)) return false;
+        if (this.statusFilter === 'active'  && !p.is_active) return false;
+        if (this.statusFilter === 'closed'  &&  p.is_active) return false;
+        if (this.attemptsFilter === 'one'   && !p.is_one_time) return false;
+        if (this.attemptsFilter === 'multi' &&  p.is_one_time) return false;
+        if (this.resultsFilter === 'public'  && !p.results_public) return false;
+        if (this.resultsFilter === 'private' &&  p.results_public) return false;
+        return true;
+      });
+      r = r.slice().sort((a, b) => {
+        switch (this.sortBy) {
+          case 'oldest':    return a.id - b.id;
+          case 'alpha':     return a.title.localeCompare(b.title, 'ru');
+          case 'alpha_desc':return b.title.localeCompare(a.title, 'ru');
+          case 'questions': return b.question_count - a.question_count;
+          default:          return b.id - a.id;
+        }
+      });
+      this.visible = r;
+    },
+
+    reset() {
+      this.search = '';
+      this.statusFilter = 'all';
+      this.attemptsFilter = 'all';
+      this.resultsFilter = 'all';
+    },
+
+    ru(n, f) {
+      const m10 = n % 10, m100 = n % 100;
+      if (m100 >= 11 && m100 <= 19) return f[2];
+      if (m10 === 1) return f[0];
+      if (m10 >= 2 && m10 <= 4) return f[1];
+      return f[2];
+    },
+  };
+}
+</script>
+{% endblock %}

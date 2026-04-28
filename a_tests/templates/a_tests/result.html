@@ -9,13 +9,11 @@
 <div class="min-h-screen py-10 px-4">
   <div class="container mx-auto">
 
-    <!-- Назад -->
     <a href="{% url 'tests_list' %}" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-indigo-600 transition mb-6">
       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
       Все тесты
     </a>
 
-    <!-- Итог -->
     <div class="card bg-gradient-to-br from-secondary/80 to-secondary p-7 text-center text-white mb-5 shadow-lg shadow-indigo-200">
       <div class="text-5xl mb-3">
         {% if attempt.test.test_type == 'quiz' %}
@@ -45,13 +43,11 @@
       {% endif %}
     </div>
 
-    <!-- Метаданные попытки -->
     <div class="flex items-center justify-between text-xs text-slate-400 mb-5 px-1">
       <span>{{ attempt.test.title }}</span>
       <span>{{ attempt.completed_at|date:"j M Y, H:i" }}</span>
     </div>
 
-    <!-- Разбор ответов (для квиза показываем правильно/неправильно) -->
     {% if answers %}
       <div class="space-y-3">
         <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide px-1">Ваши ответы</h2>
@@ -110,7 +106,6 @@
       </div>
     {% endif %}
 
-    <!-- Действия -->
     <div class="mt-6 flex gap-3">
       <a href="{% url 'test_run' attempt.test.id %}"
          class="btn btn-secondary flex-1"
