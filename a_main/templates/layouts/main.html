@@ -1,0 +1,35 @@
+{% extends 'layouts/layout.html' %}
+
+{% block main_layout %}
+    <header class="mx-auto rounded-full px-10 shadow-sm container navbar bg-secondary text-secondary-content">
+        <div class="navbar-start">
+            <h1 class="text-2xl font-bold select-none">Pollio</h1>
+        </div>
+        <div class="navbar-center">
+            <ul class="menu menu-horizontal px-1 text-base-100 gap-4">
+                <li><a href="{% url 'home' %}" class="btn btn-ghost">Главная</a></li>
+                <li><a href="{% url 'tests_list' %}" class="btn btn-ghost">Тесты</a></li>
+                <li><a href="#" class="btn btn-ghost">Опросы</a></li>
+            </ul>
+        </div>
+        <div class="navbar-end">
+            {% if user.is_authenticated %}
+                <a href="{% url 'profile' %}" class="btn btn-ghost">Профиль</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="btn btn-ghost">Войти</a>
+            {% endif %}
+        </div>
+    </header>
+    <main class="mt-8 flex-grow">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="footer sm:footer-horizontal bg-base-300 p-10 text-base-content">
+        <nav class="mx-auto rounded-full px-10 shadow-sm">
+            <p>&copy; {% now "Y" %} Pollio. Все права защищены.</p>
+        </nav>
+        <nav class="mx-auto rounded-full px-10">
+            <p class="footer-title">Дипломный проект</p>
+            <p class="shadow-sm rounded-full px-10">Тимура Зурбы и Ярослава Халанского Группа ИС-43</p>
+        </nav>
+    </footer>
+{% endblock %}

@@ -3,3 +3,5 @@ django-tailwind
 django-environ
 django-guardian
 pillow
+social-auth-app-django
+social-auth-core

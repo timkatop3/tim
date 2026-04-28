@@ -1,0 +1,128 @@
+{% extends "layouts/main.html" %}
+
+{% block title %}Результат — {{ attempt.test.title }}{% endblock %}
+
+{% load static %}
+{% load ui_extras %}
+
+{% block content %}
+<div class="min-h-screen py-10 px-4">
+  <div class="container mx-auto">
+
+    <!-- Назад -->
+    <a href="{% url 'tests_list' %}" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-indigo-600 transition mb-6">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      Все тесты
+    </a>
+
+    <!-- Итог -->
+    <div class="card bg-gradient-to-br from-secondary/80 to-secondary p-7 text-center text-white mb-5 shadow-lg shadow-indigo-200">
+      <div class="text-5xl mb-3">
+        {% if attempt.test.test_type == 'quiz' %}
+          {% if attempt.score == total %}<i class="fas fa-trophy"></i>
+          {% elif attempt.score >= total|divisibleby:2 %}<i class="fas fa-cake"></i>
+          {% else %}<i class="fas fa-pen"></i>{% endif %}
+        {% else %}
+          <i class="{% random_animated_icon %}"></i>
+        {% endif %}
+      </div>
+
+      {% if attempt.test.test_type == 'quiz' %}
+        <h1 class="text-2xl font-bold">{{ attempt.score }} из {{ total }}</h1>
+        <p class="text-indigo-200 text-sm mt-1">
+          {% widthratio attempt.score total 100 as pct %}
+          {{ pct }}% правильных ответов
+        </p>
+      {% else %}
+        <h1 class="text-2xl font-bold">
+          {{ attempt.final_result.title|default:"Результат" }}
+        </h1>
+        {% if attempt.final_result.description %}
+          <p class="text-indigo-100 text-sm mt-2 leading-relaxed max-w-xs mx-auto">
+            {{ attempt.final_result.description }}
+          </p>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <!-- Метаданные попытки -->
+    <div class="flex items-center justify-between text-xs text-slate-400 mb-5 px-1">
+      <span>{{ attempt.test.title }}</span>
+      <span>{{ attempt.completed_at|date:"j M Y, H:i" }}</span>
+    </div>
+
+    <!-- Разбор ответов (для квиза показываем правильно/неправильно) -->
+    {% if answers %}
+      <div class="space-y-3">
+        <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide px-1">Ваши ответы</h2>
+
+        {% for ua in answers %}
+          <div class="bg-white rounded-xl border overflow-hidden
+            {% if attempt.test.test_type == 'quiz' %}
+              {% if ua.selected_option.is_correct %}border-emerald-200{% else %}border-red-200{% endif %}
+            {% else %}
+              border-slate-100
+            {% endif %}
+          ">
+            <div class="px-4 py-3 border-b
+              {% if attempt.test.test_type == 'quiz' %}
+                {% if ua.selected_option.is_correct %}border-emerald-100 bg-emerald-50/50{% else %}border-red-100 bg-red-50/50{% endif %}
+              {% else %}
+                border-slate-50
+              {% endif %}
+            ">
+              <div class="flex items-start gap-2.5">
+                {% if attempt.test.test_type == 'quiz' %}
+                  {% if ua.selected_option.is_correct %}
+                    <span class="shrink-0 w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center mt-0.5">
+                      <svg class="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                    </span>
+                  {% else %}
+                    <span class="shrink-0 w-5 h-5 rounded-full bg-red-400 flex items-center justify-center mt-0.5">
+                      <svg class="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </span>
+                  {% endif %}
+                {% else %}
+                  <span class="shrink-0 w-5 h-5 rounded-full bg-secondary/20 flex items-center justify-center mt-0.5 text-xs text-secondary font-bold">{{ forloop.counter }}</span>
+                {% endif %}
+                <p class="text-slate-700 text-sm font-medium leading-snug">{{ ua.question.text }}</p>
+              </div>
+            </div>
+            <div class="px-4 py-3">
+              <p class="text-sm text-slate-600">
+                <span class="text-slate-400 text-xs">Ваш ответ: </span>
+                {{ ua.selected_option.text }}
+              </p>
+              {% if attempt.test.test_type == 'quiz' and not ua.selected_option.is_correct %}
+                {% with correct=ua.question.options.all %}
+                  {% for opt in correct %}
+                    {% if opt.is_correct %}
+                      <p class="text-xs text-emerald-600 mt-1">
+                        <span class="text-slate-400">Правильно: </span>{{ opt.text }}
+                      </p>
+                    {% endif %}
+                  {% endfor %}
+                {% endwith %}
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <!-- Действия -->
+    <div class="mt-6 flex gap-3">
+      <a href="{% url 'test_run' attempt.test.id %}"
+         class="btn btn-secondary flex-1"
+         {% if attempt.test.is_one_time %}disabled title="Этот тест можно пройти только один раз"{% endif %}>
+        Пройти ещё раз
+      </a>
+      <a href="{% url 'tests_list' %}"
+         class="btn btn-outline flex-1">
+        Все тесты
+      </a>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

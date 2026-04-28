@@ -1,0 +1,320 @@
+{% extends "layouts/main.html" %}
+
+{% block title %}Создать тест{% endblock %}
+
+{% load static %}
+
+{% block content %}
+<div class="min-h-screen py-10">
+  <div
+    class="container mx-auto"
+    x-data="testCreator('{{ csrf_token }}', '{% url 'create_test' %}')"
+  >
+
+    <!-- Шапка -->
+    <div class="mb-7">
+      <a href="{% url 'tests_list' %}" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-indigo-600 transition mb-3">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        Назад
+      </a>
+      <h1 class="text-2xl font-bold text-slate-800">Создать тест</h1>
+    </div>
+
+    <!-- Ошибка -->
+    <template x-if="errorMsg">
+      <div class="mb-5 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3 flex items-start gap-2.5">
+        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span x-text="errorMsg"></span>
+      </div>
+    </template>
+
+    <!-- ── Раздел 1: основное ─────────────────────────────────────────────── -->
+    <div class="gap-4 card bg-white rounded-2xl border border-slate-100 p-6 mb-4">
+      <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Основное</h2>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Название <span class="text-red-400">*</span></label>
+        <input
+          x-model="title"
+          type="text" maxlength="255" placeholder="Например: Тест по Python"
+          class="w-full input input-bordered text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+        >
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Описание</label>
+        <textarea
+          x-model="description"
+          rows="2" placeholder="Краткое описание теста (необязательно)"
+          class="w-full textarea textarea-bordered resize-none text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+        ></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Тип теста</label>
+          <select x-model="test_type"
+            class="w-full select select-bordered px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition bg-white">
+            <option value="quiz">Тест с правильными ответами</option>
+            <option value="personality">Тест на конкретный результат</option>
+          </select>
+        </div>
+        <div class="space-y-2.5 pt-6 flex items-center">
+          <label class="flex items-center gap-2.5 cursor-pointer">
+            <input x-model="is_one_time" type="checkbox"
+              class="checkbox checkbox-sm rounded border-slate-300 text-secondary focus:ring-secondary">
+            <span class="text-sm text-slate-700">Одноразовый</span>
+          </label>
+          {% comment %} <label class="flex items-center gap-2.5 cursor-pointer">
+            <input x-model="private" type="checkbox"
+              class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-400">
+            <span class="text-sm text-slate-700">Приватный</span>
+          </label> {% endcomment %}
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Раздел 2: результаты (только для personality) ───────────────────── -->
+    <div x-show="test_type === 'personality'" x-transition class="bg-white rounded-2xl border border-slate-100 p-6 mb-4">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Варианты результата</h2>
+        <button @click="addResult()"
+          type="button"
+          class="btn btn-secondary btn-xs btn-ghost flex items-center gap-1">
+          <i class="fas fa-plus"></i>
+          Добавить результат
+        </button>
+      </div>
+
+      <template x-if="results.length === 0">
+        <p class="text-sm text-slate-400 py-3 text-center">
+          Добавьте хотя бы два варианта результата
+        </p>
+      </template>
+
+      <div class="space-y-3 list">
+        <template x-for="(r, ri) in results" :key="ri">
+          <div class="card border border-slate-200 rounded-xl p-4 list-row">
+            <span class="text-xs font-bold text-secondary w-5 shrink-0" x-text="ri + 1 + '.'"></span>
+            <div class="fieldset">
+              <input x-model="r.title" type="text" placeholder="Название результата"
+                class="input input-bordered w-full text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition">
+              <textarea x-model="r.description" rows="1" placeholder="Описание (необязательно)"
+              class="textarea textarea-bordered w-full text-sm focus:outline-none focus:ring-2 resize-none focus:ring-secondary focus:border-transparent transition">
+              </textarea>
+            </div>
+            <div>
+              <button @click="removeResult(ri)" type="button"
+                class="btn btn-ghost btn-xs btn-error transition">
+                <i class="fa fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ── Раздел 3: вопросы ──────────────────────────────────────────────── -->
+    <div class="bg-white rounded-2xl border border-slate-100 p-6 mb-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Вопросы</h2>
+        <button @click="addQuestion()" type="button"
+          class="btn btn-secondary btn-xs btn-ghost flex items-center gap-1">
+          <i class="fas fa-plus"></i>
+          Добавить вопрос
+        </button>
+      </div>
+
+      <template x-if="questions.length === 0">
+        <div class="text-center py-8 text-slate-400">
+          <i class="fas fa-question-circle text-2xl mb-2"></i>
+          <p class="text-sm">Вопросов пока нет.</p>
+        </div>
+      </template>
+
+      <div class="space-y-5">
+        <template x-for="(q, qi) in questions" :key="qi">
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+
+            <!-- Заголовок вопроса -->
+            <div class="bg-slate-50 px-4 py-3 flex items-center gap-3 border-b border-slate-200">
+              <span class="text-xs font-bold text-slate-400 shrink-0" x-text="`Вопрос ${qi + 1}`"></span>
+              <input
+                x-model="q.text"
+                type="text"
+                placeholder="Текст вопроса"
+                class="input input-bordered w-full text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+              >
+              <button @click="removeQuestion(qi)" type="button"
+                class="btn btn-ghost btn-xs btn-error transition shrink-0">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+
+            <!-- Варианты ответов -->
+            <div class="p-3 space-y-2">
+              <template x-for="(opt, oi) in q.options" :key="oi">
+                <div class="flex items-center gap-2.5">
+
+                  <!-- Quiz: чекбокс правильного ответа -->
+                  <template x-if="test_type === 'quiz'">
+                    <label class="shrink-0 cursor-pointer" :title="opt.is_correct ? 'Правильный' : 'Отметить как правильный'">
+                      <input type="checkbox" x-model="opt.is_correct" class="sr-only peer">
+                      <div class="w-5 h-5 rounded-full border-2 border-slate-300 peer-checked:border-emerald-500 peer-checked:bg-emerald-500 flex items-center justify-center transition">
+                        <i class="fas fa-check text-white text-xs"></i>
+                      </div>
+                    </label>
+                  </template>
+
+                  <!-- Personality: выбор результата -->
+                  <template x-if="test_type === 'personality'">
+                    <select x-model="opt.result_index"
+                      :class="['input', 'input-bordered', 'w-full', 'text-sm', 'focus:outline-none', 'focus:ring-2', 'focus:ring-secondary', 'focus:border-transparent', 'transition', 'bg-white', 'shrink-0', 'max-w-[130px]', results.length === 0 ? 'cursor-not-allowed opacity-50' : '', opt.result_index === null ? 'border-red-400' : ''].join(' ')"
+                      class="input input-bordered w-full text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition bg-white shrink-0 max-w-[130px]">
+                      <option :value="null">Результат не выбран</option>
+                      <template x-for="(r, ri) in results" :key="ri">
+                        <option :value="ri" x-text="r.title || `Результат ${ri + 1}`"></option>
+                      </template>
+                    </select>
+                  </template>
+
+                  <input
+                    x-model="opt.text"
+                    type="text"
+                    :placeholder="`Вариант ${oi + 1}`"
+                    class="input input-bordered w-full text-sm focus:outline-none focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+                  >
+                  <button @click="removeOption(qi, oi)" type="button"
+                    class="btn btn-ghost btn-xs btn-error transition shrink-0">
+                    <i class="fa fa-xmark"></i>
+                  </button>
+                </div>
+              </template>
+
+              <button @click="addOption(qi)" type="button"
+                class="w-full btn btn-outline btn-secondary btn-xs">
+                <i class="fas fa-plus"></i> Добавить вариант
+              </button>
+            </div>
+
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Кнопка отправки -->
+    <button
+      @click="submit()"
+      :disabled="submitting"
+      type="button"
+      class="btn btn-secondary w-full"
+    >
+      <template x-if="submitting">
+        <i class="fa-solid fa-spinner animate-spin"></i>
+      </template>
+      <span x-text="submitting ? 'Сохранение…' : 'Создать тест'"></span>
+    </button>
+
+  </div>
+</div>
+
+<script>
+function testCreator(csrfToken, submitUrl) {
+  return {
+    csrfToken,
+    submitUrl,
+    title:       '',
+    description: '',
+    test_type:   'quiz',
+    is_one_time: false,
+    private:     false,
+    results:     [],
+    questions:   [],
+    submitting:  false,
+    errorMsg:    '',
+
+    addResult() {
+      this.results.push({ title: '', description: '' });
+    },
+    removeResult(i) {
+      this.results.splice(i, 1);
+      // Сбрасываем ссылки на удалённый результат в вариантах ответов
+      this.questions.forEach(q => q.options.forEach(opt => {
+        if (opt.result_index === i) opt.result_index = null;
+        else if (opt.result_index > i) opt.result_index--;
+      }));
+    },
+
+    addQuestion() {
+      this.questions.push({ text: '', options: [] });
+    },
+    removeQuestion(i) {
+      this.questions.splice(i, 1);
+    },
+
+    addOption(qi) {
+      this.questions[qi].options.push({ text: '', is_correct: false, result_index: null });
+    },
+    removeOption(qi, oi) {
+      this.questions[qi].options.splice(oi, 1);
+    },
+
+    validate() {
+      if (!this.title.trim()) return 'Укажите название теста.';
+      if (this.questions.length === 0) return 'Добавьте хотя бы один вопрос.';
+      for (let qi = 0; qi < this.questions.length; qi++) {
+        const q = this.questions[qi];
+        if (!q.text.trim()) return `Введите текст вопроса ${qi + 1}.`;
+        if (q.options.length < 2) return `Вопрос ${qi + 1} должен иметь хотя бы 2 варианта.`;
+        for (let oi = 0; oi < q.options.length; oi++) {
+          if (!q.options[oi].text.trim()) return `Вопрос ${qi + 1}: введите текст варианта ${oi + 1}.`;
+        }
+        if (this.test_type === 'quiz') {
+          const hasCorrect = q.options.some(o => o.is_correct);
+          if (!hasCorrect) return `Вопрос ${qi + 1}: отметьте хотя бы один правильный ответ.`;
+        }
+      }
+      if (this.test_type === 'personality' && this.results.length < 2) {
+        return 'Для теста на тип личности нужно минимум 2 варианта результата.';
+      }
+      return null;
+    },
+
+    async submit() {
+      this.errorMsg = this.validate() || '';
+      if (this.errorMsg) return;
+
+      this.submitting = true;
+      try {
+        const res = await fetch(this.submitUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.csrfToken,
+          },
+          body: JSON.stringify({
+            title:       this.title.trim(),
+            description: this.description.trim(),
+            test_type:   this.test_type,
+            is_one_time: this.is_one_time,
+            private:     this.private,
+            results:     this.results,
+            questions:   this.questions,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          window.location.href = `/tests/test/${data.test_id}/`;
+        } else {
+          this.errorMsg = data.error || 'Не удалось сохранить тест.';
+        }
+      } catch (e) {
+        this.errorMsg = 'Ошибка сети. Попробуйте ещё раз.';
+      } finally {
+        this.submitting = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "layouts/main.html" %}
+
+{% block title %}Регистрация{% endblock %}
+
+{% block description %}Регистрация{% endblock %}
+{% block keywords %}регистрация, авторизация, Pollio{% endblock %}
+
+{% load static %}
+
+{% block content %}
+<div class="hero min-h-screen -mt-29" style="background-image: url('{% static 'images/register-bg.jpg' %}');">
+    <div class="hero-overlay bg-opacity-60"></div>
+    <div class="hero-content flex-col text-center text-neutral-content">
+        <div class="max-w-md">
+            <h1 class="mb-5 text-5xl font-bold">Регистрация<br/> в Pollio</h1>
+            <p class="mb-5 text-lg">Пожалуйста, зарегистрируйтесь, чтобы продолжить</p>
+        </div>
+        {% if form.non_field_errors %}
+        <div class="alert alert-error w-96 text-error-content shadow-xl">
+            <i class="fa-solid fa-face-sad-tear"></i>
+            {{ form.non_field_errors }}
+        </div>
+        {% endif %}
+        <div class="card w-96 bg-base-100 text-base-content shadow-xl">
+            <div class="card-body">
+                <form method="post" action="{% url 'register' %}" class="fieldset">
+                    {% csrf_token %}
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend opacity-70 font-bold">Электронная почта</legend>
+                            <label class="input validator input-bordered w-full">
+                                <i class="fa-solid fa-at opacity-50"></i>
+                                {{ form.email }}
+                            </label>
+                            {% if form.email.errors %}
+                                <div class="validator-hint border-2 border-error rounded-lg text-sm text-error text-start px-2 mt-1">
+                                    {{ form.email.errors.0 }}
+                                </div>
+                            {% endif %}
+                        </fieldset>
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend opacity-70 font-bold">Пароль</legend>
+                            <label class="input validator input-bordered w-full">
+                                <i class="fa-solid fa-lock opacity-50"></i>
+                                {{ form.password1 }}
+                            </label>
+                            {% if form.password1.errors %}
+                                <div class="validator-hint border-2 border-error rounded-lg text-sm text-error text-start px-2 mt-1">
+                                    {{ form.password1.errors.0 }}
+                                </div>
+                            {% endif %}
+                            
+                        </fieldset>
+                        <fieldset class="fieldset">
+                            <legend class="fieldset-legend opacity-70 font-bold">Подтверждение пароля</legend>
+                            <label class="input validator input-bordered w-full">
+                                <i class="fa-solid fa-lock opacity-50"></i>
+                                {{ form.password2 }}
+                            </label>
+                            {% if form.password2.errors %}
+                                <div class="validator-hint border-2 border-error rounded-lg text-sm text-error text-start px-2 mt-1">
+                                    {{ form.password2.errors.0 }}
+                                </div>
+                            {% endif %}
+                        </fieldset>
+                        <button type="submit" class="btn btn-accent font-bold mt-2">Зарегистрироваться</button>
+                        <div class="divider opacity-70">или</div>
+                        <a href="{% url 'social:begin' 'google-oauth2' %}" class="btn ">
+                            <i class="fa-brands fa-google text-2xl"></i>
+                            <span>Войти с помощью Google</span>
+                        </a>
+                        <p class="text-sm text-start text-base-content opacity-70 mt-4">
+                            Уже есть аккаунт?
+                            <a href="{% url 'login' %}" class="link link-hover text-primary">Войти</a>
+                        </p>
+                </form>
+            </div>
+        </div>
+       
+    </div>
+
+</div>
+
+{% endblock %}

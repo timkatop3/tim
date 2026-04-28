@@ -1,0 +1,325 @@
+{% extends "layouts/main.html" %}
+
+{% block title %}{{ test.title }}{% endblock %}
+{% block description %}{{ test.description|truncatechars:150 }}{% endblock %}
+
+{% load static %}
+{% load ui_extras %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-10 px-4">
+  <div class="container mx-auto">
+
+    <!-- Заголовок теста -->
+    <div class="mb-6">
+      <a href="{% url 'tests_list' %}" class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-secondarytransition mb-3">
+        <i class="fa fa-arrow-left"></i>
+        Все тесты
+      </a>
+      <h1 class="text-2xl font-bold text-neutral leading-tight">{{ test.title }}</h1>
+      {% if test.description %}
+        <p class="text-slate-500 mt-1 text-sm">{{ test.description }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Основной блок -->
+    <div
+      x-data="testRunner({{ test.id }}, '{{ csrf_token }}')"
+      x-init="start()"
+    >
+      <!-- Прогресс -->
+      <div class="flex items-center gap-3 mb-5" x-show="loading || current > 0">
+        <div class="flex-1 bg-secondary/30 w-full rounded-full h-2 overflow-hidden">
+          <div
+            class="bg-secondary h-full rounded-full transition-all duration-500 ease-out"
+            :style="`width: ${progress}%`"
+          ></div>
+        </div>
+        <span class="text-xs font-medium text-slate-400 whitespace-nowrap" x-text="total ? `${current} / ${total}` : ''"></span>
+      </div>
+
+      <!-- Состояние: загрузка -->
+      <template x-if="loading">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-8 flex justify-center">
+          <div class="flex flex-col items-center gap-3 text-slate-400">
+            <div class="w-8 h-8 border-3 border-secondary/30 border-t-secondary rounded-full animate-spin"></div>
+            <span class="text-sm">Загрузка…</span>
+          </div>
+        </div>
+      </template>
+
+      <!-- Состояние: ошибка -->
+      <template x-if="errorMsg && !loading">
+        <div class="bg-white rounded-2xl shadow-sm border border-red-100 p-8 text-center">
+          <div class="text-3xl mb-3"><i class="fas fa-exclamation-triangle"></i></div>
+          <p class="text-slate-700 font-medium" x-text="errorMsg"></p>
+          <a href="/" class="btn btn-secondary btn-xs btn-ghost">На главную</a>
+        </div>
+      </template>
+
+      <!-- Состояние: вопрос -->
+      <template x-if="question && !finished && !loading && !errorMsg">
+        <div
+          class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden"
+          x-transition:enter="transition ease-out duration-250"
+          x-transition:enter-start="opacity-0 translate-y-3"
+          x-transition:enter-end="opacity-100 translate-y-0"
+        >
+          <div class="p-6 border-b border-slate-50">
+            <p class="text-lg font-semibold text-slate-800 leading-snug" x-text="question.text"></p>
+          </div>
+          <div class="p-4 grid gap-2">
+            <template x-for="opt in question.options" :key="opt.id">
+              <button
+                @click="submitAnswer(opt.id)"
+                :disabled="answering"
+                class="group w-full text-left px-4 py-3.5 rounded-xl border border-slate-200
+                       hover:border-secondary hover:bg-secondary/20 hover:text-indigo-800
+                       active:scale-[0.99] transition-all duration-150 text-slate-700
+                       disabled:opacity-50 disabled:cursor-not-allowed
+                       focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 disabled:focus-visible:ring-secondary/50 disabled:focus-visible:ring-offset-secondary/50 cursor-pointer"
+              >
+                <span class="flex items-center gap-3">
+                  <span class="shrink-0 w-6 h-6 rounded-full border border-slate-300 group-hover:border-secondary transition-colors flex items-center justify-center">
+                    <span class="w-2 h-2 rounded-full bg-secondary focus-visible:ring-offset-2 disabled:focus-visible:ring-secondary/50 opacity-0 group-hover:opacity-100 transition-opacity"></span>
+                  </span>
+                  <span x-text="opt.text"></span>
+                </span>
+              </button>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      <!-- Состояние: результат -->
+      <template x-if="finished && result && !loading">
+        <div
+          class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden"
+          x-transition:enter="transition ease-out duration-300"
+          x-transition:enter-start="opacity-0 scale-95"
+          x-transition:enter-end="opacity-100 scale-100"
+        >
+          <div class="bg-gradient-to-br from-secondary/80 to-secondary p-8 text-center">
+            <div class="text-5xl mb-3">
+              <i class="{% random_animated_icon %}"></i>
+            </div>
+            <h2 class="text-xl font-bold text-white" x-text="result.title || 'Тест завершён!'"></h2>
+            <template x-if="result.score !== null && result.score !== undefined">
+              <p class="text-indigo-200 mt-1 text-sm">
+                Правильных ответов: <span class="text-white font-bold" x-text="result.score"></span>
+                <span x-text="` из ${result.total}`"></span>
+              </p>
+            </template>
+          </div>
+          <div class="p-6">
+            <template x-if="result.description">
+              <p class="text-slate-600 text-sm mb-5 leading-relaxed" x-text="result.description"></p>
+            </template>
+            <a
+              :href="`/tests/test/${result.attempt_id}/result/`"
+              class="btn btn-secondary btn-block w-full"
+            >
+              Подробные результаты
+            </a>
+          </div>
+        </div>
+      </template>
+
+    </div>
+  </div>
+</div>
+
+<script>
+function testRunner(testId, csrfToken) {
+  return {
+    testId,
+    csrfToken,
+    attemptId: null,
+    question: null,
+    finished: false,
+    result: null,
+    loading: true,
+    answering: false,
+    errorMsg: '',
+    progress: 0,
+    current: 0,
+    total: 0,
+    fingerprint: '',
+
+    async start() {
+      this.fingerprint = await generateDeviceFingerprint();
+
+      try {
+        const res = await fetch(`/tests/api/test/${this.testId}/start/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.csrfToken,
+          },
+          body: JSON.stringify({ fingerprint: this.fingerprint }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          this.errorMsg = data.error || 'Ошибка загрузки теста.';
+          return;
+        }
+
+        this.attemptId = data.attempt_id;
+        this.question  = data.question;
+        this.progress  = data.progress;
+        this.current   = data.current;
+        this.total     = data.total;
+      } catch (e) {
+        this.errorMsg = 'Ошибка сети. Проверьте соединение.';
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async submitAnswer(optionId) {
+      if (this.answering) return;
+      this.answering = true;
+      this.loading   = true;
+
+      try {
+        const res = await fetch(`/tests/api/test/${this.testId}/answer/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.csrfToken,
+          },
+          body: JSON.stringify({
+            option_id:  optionId,
+            attempt_id: this.attemptId,
+            fingerprint: this.fingerprint,
+          }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          this.errorMsg = data.error || 'Произошла ошибка.';
+          return;
+        }
+
+        this.progress = data.progress;
+        this.finished = data.finished;
+
+        if (data.finished) {
+          this.result   = data.result;
+          this.question = null;
+        } else {
+          this.question = data.question;
+          this.current  = data.current;
+          this.total    = data.total;
+        }
+      } catch (e) {
+        this.errorMsg = 'Ошибка сети. Попробуйте ещё раз.';
+      } finally {
+        this.loading   = false;
+        this.answering = false;
+      }
+    },
+  };
+}
+
+// ─── Цифровой отпечаток (Canvas + Navigator + Fonts) ──────────────────────────
+async function generateDeviceFingerprint() {
+  const parts = [];
+
+  // 1. Характеристики устройства
+  parts.push([
+    navigator.userAgent,
+    navigator.language,
+    navigator.languages?.join(',') || '',
+    navigator.platform,
+    screen.width,
+    screen.height,
+    screen.colorDepth,
+    screen.pixelDepth,
+    new Date().getTimezoneOffset(),
+    navigator.hardwareConcurrency || 0,
+    navigator.maxTouchPoints || 0,
+    navigator.cookieEnabled,
+    navigator.doNotTrack || '',
+  ].join('|'));
+
+  // 2. Canvas fingerprinting
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width  = 280;
+    canvas.height = 60;
+    const ctx = canvas.getContext('2d');
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = 'rgb(255, 102, 0)';
+    ctx.fillRect(100, 1, 80, 30);
+
+    ctx.fillStyle = '#069';
+    ctx.font = '15px "Arial"';
+    ctx.fillText('FP Test 🎯', 2, 20);
+
+    ctx.fillStyle = 'rgba(102, 200, 0, 0.7)';
+    ctx.font = '14px "Times New Roman"';
+    ctx.fillText('Device ID', 2, 42);
+
+    // Добавляем геометрию для различия рендереров
+    ctx.beginPath();
+    ctx.arc(140, 30, 20, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(120, 30, 220, 0.5)';
+    ctx.fill();
+
+    parts.push(canvas.toDataURL());
+  } catch (e) {
+    parts.push('canvas-blocked');
+  }
+
+  // 3. WebGL fingerprinting
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (gl) {
+      const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbgInfo) {
+        parts.push([
+          gl.getParameter(dbgInfo.UNMASKED_VENDOR_WEBGL),
+          gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL),
+        ].join('|'));
+      }
+      parts.push([
+        gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+      ].join('|'));
+    }
+  } catch (e) {
+    parts.push('webgl-blocked');
+  }
+
+  // 4. Доступные шрифты (быстрая проверка)
+  try {
+    const checkFont = (font) => {
+      const span = document.createElement('span');
+      span.style.cssText = `font:72px ${font};position:absolute;left:-9999px`;
+      document.body.appendChild(span);
+      const w = span.offsetWidth;
+      document.body.removeChild(span);
+      return w;
+    };
+    const testFonts = ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana',
+                       'Comic Sans MS', 'Impact', 'Trebuchet MS', 'Helvetica'];
+    const baseW = checkFont('monospace');
+    const fontResult = testFonts.filter(f => checkFont(`${f}, monospace`) !== baseW).join(',');
+    parts.push(fontResult || 'default-fonts');
+  } catch(e) {
+    parts.push('fonts-blocked');
+  }
+
+  // SHA-256 хеш всех компонентов
+  const raw = parts.join('|||');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(buf))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+</script>
+{% endblock %}
