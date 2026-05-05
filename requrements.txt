@@ -5,3 +5,5 @@ django-guardian
 pillow
 social-auth-app-django
 social-auth-core
+djangorestframework
+django-cors-headers
