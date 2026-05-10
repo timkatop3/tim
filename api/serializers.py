@@ -18,7 +18,7 @@ class TestSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Test
-        fields = ['id', 'title', 'description', 'test_type', 'owner', 'questions', 'created_at']
+        fields = ['id', 'title', 'description', 'test_type', 'is_one_time', 'owner', 'questions', 'created_at']
 
 class TestAttemptSerializer(serializers.ModelSerializer):
     test = TestSerializer(read_only=True)

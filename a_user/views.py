@@ -1,10 +1,15 @@
-from django.shortcuts import render, redirect
 from django.contrib.auth import login, authenticate, logout
 from django.contrib import messages
 from .forms import EmailRegistrationForm, EmailAuthenticationForm
 from a_tests.models import Test, TestAttempt
 from a_polls.models import Poll, PollResponse
 from .models import TravelUserProfile
+from django.shortcuts import get_object_or_404, render, redirect
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.cache import never_cache
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
 
 def register_view(request):
     next_url = request.GET.get('next', request.POST.get('next', '/'))
@@ -86,3 +91,5 @@ def profile_view(request):
         'completed_polls': completed_polls,
         'stats': stats,
     })
+
+

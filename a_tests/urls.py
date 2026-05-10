@@ -8,6 +8,5 @@ urlpatterns = [
     path('create/', views.create_test, name='create_test'),
     path('delete/<int:test_id>/', views.delete_test, name='delete_test'),
 
-    path('api/test/<int:test_id>/start/', views.api_start, name='api_test_start'),
-    path('api/test/<int:test_id>/answer/', views.api_answer, name='api_test_answer'),
+    
 ]
