@@ -23,5 +23,9 @@ export default defineConfig({
       '/admin':  { target: 'http://localhost:8000', changeOrigin: true },
       '/media':  { target: 'http://localhost:8000', changeOrigin: true },
     }
+  },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
   }
 })

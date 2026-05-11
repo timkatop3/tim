@@ -100,11 +100,10 @@ def login_api_view(request):
         'access': str(refresh.access_token),
         'user': {'id': user.id, 'email': user.email}
     })
-    # Refresh token — HttpOnly кука, JS не видит
     response.set_cookie(
         'refresh_token', str(refresh),
         httponly=True,
-        secure=False,   # True на продакшене (HTTPS)
+        secure=True,
         samesite='Lax',
         max_age=30 * 24 * 60 * 60
     )
@@ -225,13 +224,11 @@ def register_api_view(request):
     UserModel = get_user_model()
     errors = {}
 
-    # Валидация email
     if not email:
         errors['email'] = 'Введите email'
     elif UserModel.objects.filter(email__iexact=email).exists():
         errors['email'] = 'Пользователь с таким email уже существует'
 
-    # Валидация паролей
     if not password1:
         errors['password1'] = 'Введите пароль'
     elif password1 != password2:
@@ -245,10 +242,8 @@ def register_api_view(request):
     if errors:
         return Response({'errors': errors}, status=400)
 
-    # Создаём пользователя
     user = UserModel.objects.create_user(email=email, password=password1)
 
-    # Сразу выдаём токены — как Django делает login() после регистрации
     refresh = RefreshToken.for_user(user)
     response = Response({
         'access': str(refresh.access_token),
@@ -256,7 +251,7 @@ def register_api_view(request):
     }, status=201)
     response.set_cookie(
         'refresh_token', str(refresh),
-        httponly=True, secure=False, samesite='Lax',
+        httponly=True, secure=True, samesite='Lax',
         max_age=30 * 24 * 60 * 60
     )
     return response
